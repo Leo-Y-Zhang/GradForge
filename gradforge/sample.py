@@ -18,6 +18,11 @@ __all__ = ["generate"]
 def generate(model, chars: list[str], prompt: str = "\n", tokens: int = 400,
              temperature: float = 0.8, seed: int = 0) -> str:
     stoi = {c: i for i, c in enumerate(chars)}
+    if not prompt:
+        raise ValueError("the prompt needs at least one character")
+    unknown = "".join(sorted(set(prompt) - set(chars)))
+    if unknown:
+        raise ValueError(f"the model never saw these characters: {unknown!r}")
     rng = np.random.default_rng(seed)
     ctx = [stoi[c] for c in prompt]
     out = list(ctx)

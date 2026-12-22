@@ -31,6 +31,8 @@ def gradcheck(fn, wrt, h: float = 1e-5, tol: float = 1e-6,
     if max_elems is not None and max_elems <= 0:
         raise ValueError("max_elems must be positive")
     wrt = list(wrt)
+    if not any(p.data.size for p in wrt):
+        raise ValueError("gradcheck was given nothing to compare")
     for p in wrt:
         p.grad = None
     loss = fn()
@@ -67,9 +69,9 @@ def gradcheck(fn, wrt, h: float = 1e-5, tol: float = 1e-6,
             ix = np.unravel_index(i, p.data.shape)
             orig = p.data[ix]
             p.data[ix] = orig + h
-            fp = float(fn().data)
+            fp = fn().data.item()
             p.data[ix] = orig - h
-            fm = float(fn().data)
+            fm = fn().data.item()
             p.data[ix] = orig
             num = (fp - fm) / (2.0 * h)
             a = float(ana_flat[i])

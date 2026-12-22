@@ -51,35 +51,47 @@ def _t(rng, *shape, positive: bool = False) -> Tensor:
     return Tensor(data, requires_grad=True)
 
 
+def _weighted(op, rng):
+    """Reduce an op's output to a scalar against fixed random weights.
+
+    A plain .sum() sends all ones back through the op, and all ones look the
+    same in any order: a backward that puts right values in the wrong places
+    would pass. Distinct weights make every position count.
+    """
+    weights = Tensor(rng.standard_normal(op().shape))
+    return lambda: (op() * weights).sum()
+
+
 def _primitive_cases(rng):
     """A list of (name, fn, wrt) triples for gradcheck.
 
-    `fn` must rebuild the computation each call, because gradcheck perturbs the
-    inputs in place between evaluations. Closing over the tensors does that;
-    capturing the *result* would not.
+    Each case below states an op's raw output; `_weighted` turns it into the
+    scalar `fn` that gradcheck needs. `fn` must rebuild the computation each
+    call, because gradcheck perturbs the inputs in place between evaluations.
+    Closing over the tensors does that; capturing the *result* would not.
     """
     cases = []
 
-    def add(name, wrt, fn):
-        cases.append((name, fn, wrt))
+    def add(name, wrt, op):
+        cases.append((name, op, wrt))
 
     a, b = _t(rng, 3, 4), _t(rng, 3, 4)
-    add("add", [a, b], lambda: (a + b).sum())
-    add("mul", [a, b], lambda: (a * b).sum())
-    add("chained (a*b + a).tanh()", [a, b], lambda: ((a * b) + a).tanh().sum())
+    add("add", [a, b], lambda: a + b)
+    add("mul", [a, b], lambda: a * b)
+    add("chained (a*b + a).tanh()", [a, b], lambda: ((a * b) + a).tanh())
 
     c, d = _t(rng, 3, 4), _t(rng, 1, 4)
-    add("broadcast add", [c, d], lambda: (c + d).sum())
+    add("broadcast add", [c, d], lambda: c + d)
 
     e, f = _t(rng, 3, 4), _t(rng, 4, 2)
-    add("matmul", [e, f], lambda: (e @ f).sum())
+    add("matmul", [e, f], lambda: e @ f)
 
     g, h = _t(rng, 2, 3, 4), _t(rng, 2, 4, 3)
-    add("batched matmul", [g, h], lambda: (g @ h).sum())
+    add("batched matmul", [g, h], lambda: g @ h)
 
     i = _t(rng, 3, 3)
-    add("exp", [i], lambda: i.exp().sum())
-    add("tanh", [i], lambda: i.tanh().sum())
+    add("exp", [i], lambda: i.exp())
+    add("tanh", [i], lambda: i.tanh())
 
     # log needs a strictly positive sample, and relu must avoid the kink: a
     # central difference straddling zero averages two different one-sided
@@ -87,28 +99,30 @@ def _primitive_cases(rng):
     # sides of it -- an all-positive sample exercises only the identity half,
     # and would pass a backward that forgot to zero the negative inputs.
     j = _t(rng, 3, 3, positive=True)
-    add("log", [j], lambda: j.log().sum())
+    add("log", [j], lambda: j.log())
     signs = np.array([[1.0, -1.0, 1.0], [-1.0, 1.0, -1.0], [1.0, -1.0, 1.0]])
     r = Tensor(j.data * signs, requires_grad=True)
-    add("relu", [r], lambda: r.relu().sum())
+    add("relu", [r], lambda: r.relu())
 
     k = _t(rng, 3, 4)
-    add("sum(axis=1)", [k], lambda: k.sum(axis=1).sum())
-    add("mean", [k], lambda: k.mean().sum())
-    add("reshape", [k], lambda: k.reshape(4, 3).sum())
-    add("transpose", [k], lambda: k.transpose(1, 0).sum())
+    add("sum(axis=1)", [k], lambda: k.sum(axis=1))
+    add("mean", [k], lambda: k.mean())
+    add("reshape", [k], lambda: k.reshape(4, 3))
+    # Three axes in a cycle: swapping two is its own inverse, so it cannot tell
+    # a backward that inverts the permutation from one that reapplies it.
+    add("transpose", [g], lambda: g.transpose(1, 2, 0))
 
     # The rest of the primitives, drawn after the cases above so that those
-    # keep the samples (and the errors) they have always had.
+    # keep the samples they have always had.
     p = _t(rng, 3, 3, positive=True)
-    add("neg", [k], lambda: (-k).sum())
-    add("pow (scalar exponents)", [p], lambda: (p ** 1.7).sum() + (p ** -0.5).sum())
+    add("neg", [k], lambda: -k)
+    add("pow (scalar exponents)", [p], lambda: p ** 1.7 + p ** -0.5)
     q = _t(rng, 4, 3)
     rows = np.array([0, 2, 0, 1])  # row 0 twice: its gradient must accumulate
-    add("getitem (repeated rows)", [q], lambda: q[rows].sum())
+    add("getitem (repeated rows)", [q], lambda: q[rows])
     mask = rng.random((4, 3)) < 0.5
-    add("masked_fill", [q], lambda: q.masked_fill(mask, -3.0).sum())
-    return cases
+    add("masked_fill", [q], lambda: q.masked_fill(mask, -3.0))
+    return [(name, _weighted(op, rng), wrt) for name, op, wrt in cases]
 
 
 def cmd_gradcheck(args) -> int:

@@ -47,7 +47,9 @@ The command checks eighteen primitive cases and the full GPT loss at sampled
 parameter elements, with a normalized error tolerance of `1e-6`.
 
 The suite also injects deliberately wrong derivatives and checks that both
-`gradcheck` and the CLI reject them.
+`gradcheck` and the CLI reject them. For each of the fourteen hand-written
+backward rules it also sends the right values to the wrong elements, and the
+CLI has to notice.
 
 ## The demo model
 
@@ -61,26 +63,30 @@ python -m gradforge.train --steps 1500 --out gradforge_model.npz
 python -m gradforge.sample --checkpoint gradforge_model.npz --prompt "Alice " --tokens 320 --temperature 0.8 --seed 0
 ```
 
-The run behind the sample below went from loss 4.8625 at step 1 to
-**1.4036 at step 1500** (cross-entropy, nats/char; uniform over the 66-char
-vocabulary would be 4.19) in 172 seconds of CPU. The command above
-regenerates the sample below character for character (shown re-wrapped;
-the raw output is one long line after the first break). This is what ~113k
+The run behind the sample below went from loss 4.8732 at step 1 to
+**1.4440 at step 1500** (cross-entropy, nats/char; uniform over the 66-char
+vocabulary would be 4.19), in 137 to 240 seconds on GitHub's Linux and
+Windows runners. The two commands above gave the sample below character for
+character on both systems, with numpy 2.2.1 and with 2.5.5 (shown
+re-wrapped; the raw output ends in one long line). This is what ~113k
 honest parameters buy you at that loss -- word-shaped Carroll pastiche,
 not sense, and the README won't pretend otherwise:
 
 ```
-Alice of anything
-those had she world ahad time nother the birds and largilling in
-words the thist tor think the was and it the was veryes, and the
-sair! Hold hard yessotily, down ther. No monturnemed sation, and
-and had splily a snotice it she watered the hurry_ shill had
-natice, shut there that rememement thinky all the co
+Alice shad to it,
+the she Mouse wore inticed little fillies get hand in and it were was or
+soon to
+try with to its that
+think her hand herself, the was am teain so the lose to hooked to the
+them she bot to her off it. "We this _I wonder, jull tho the
+minisimtther sit, and a 'longet. Would you're _________________n_
+am_______
 ```
 
-(One more honest note: prompted with a bare newline instead, the model often
-emits the excerpt's `*  *  *  *` scene-divider rows rather than prose -- it
-memorized the typography of its corpus along with the words.)
+(One more honest note: prompted with a bare newline instead, the model gave
+the excerpt's `*  *  *  *` scene-divider rows rather than prose for 2 seeds
+out of 20 -- it memorized the typography of its corpus along with the
+words.)
 
 ## Layout
 
@@ -94,7 +100,7 @@ gradforge/__main__.py    the gradforge command: gradcheck, train, sample, bench
 gradforge/data.py        char codec + batching over the bundled excerpt
 gradforge/train.py       bounded demo training (python -m gradforge.train)
 gradforge/sample.py      text generation      (python -m gradforge.sample)
-tests/                   numerical and behavioral checks (86 tests)
+tests/                   numerical and behavioral checks (106 tests)
 docs/DESIGN.md           architecture and the measured numpy decision
 ```
 
@@ -115,8 +121,8 @@ cases. This has none of that: float64 on CPU, basic-plus-integer-array
 indexing only, scalar exponents only, and a Tensor API just big enough for
 the model it trains. The point is a numerically checked core that one person
 can read end to end: 332 lines for the engine, 69 for the composed math,
-161 for the layers, 65 for the optimizers, 86 for the gradient checker --
-713 lines of source for a working, gradient-checked transformer.
+161 for the layers, 65 for the optimizers, 88 for the gradient checker --
+715 lines of source for a working, gradient-checked transformer.
 
 ## License
 

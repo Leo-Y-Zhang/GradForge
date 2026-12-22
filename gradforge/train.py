@@ -22,8 +22,10 @@ __all__ = ["train"]
 def save_checkpoint(path: str, model: GPT, chars: list[str]) -> None:
     arrays = {f"p{i}": p.data for i, p in enumerate(model.parameters())}
     meta = json.dumps({"config": model.config, "chars": "".join(chars)})
-    np.savez(path, meta=np.frombuffer(meta.encode("utf-8"), dtype=np.uint8),
-             **arrays)
+    # Through an open file: given a name, savez adds ".npz" to one without it.
+    with open(path, "wb") as f:
+        np.savez(f, meta=np.frombuffer(meta.encode("utf-8"), dtype=np.uint8),
+                 **arrays)
 
 
 def load_checkpoint(path: str):

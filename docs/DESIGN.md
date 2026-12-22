@@ -133,11 +133,13 @@ the red output, and the fix are recorded in the repo history / PR notes).
    division by small denominators matches the closed form.
 7. The checker checked: gradcheck must reject a derivative off by one part
    in 10^4, a gradient of the wrong shape and a NaN or infinite gradient,
-   and `gradforge gradcheck` must exit non-zero when an op's backward is
-   broken.
+   and must refuse to pass when it is given nothing to compare.
+   `gradforge gradcheck` must exit non-zero when an op's backward is
+   broken, and when it sends right values to the wrong elements.
 8. What gradient checks cannot see: attention and LayerNorm forward values
    against plain numpy, the one-character shift between inputs and targets,
-   an exact checkpoint save/load round trip, cross-entropy refusing
+   an exact checkpoint save/load round trip at the exact path given,
+   sampling refusing a prompt it cannot encode, cross-entropy refusing
    targets that do not fit its logits or are not integers, and every input
    dtype ending up float64.
 

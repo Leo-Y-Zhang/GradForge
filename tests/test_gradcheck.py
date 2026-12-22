@@ -109,3 +109,18 @@ def test_gradcheck_rejects_a_non_finite_gradient(bad):
 
     with pytest.raises(AssertionError, match="gradcheck failed"):
         gradcheck(fn, [x], tol=TOL)
+
+
+def test_gradcheck_refuses_to_pass_when_there_is_nothing_to_compare():
+    # Returning 0.0 here would read as perfect agreement.
+    with pytest.raises(ValueError, match="nothing to compare"):
+        gradcheck(lambda: Tensor(1.0), [])
+    empty = Tensor(np.zeros((0, 3)), requires_grad=True)
+    with pytest.raises(ValueError, match="nothing to compare"):
+        gradcheck(lambda: empty.sum(), [empty])
+
+
+def test_gradcheck_takes_a_one_element_loss_of_any_shape():
+    # numpy no longer turns a (1, 1) array into a float.
+    x = Tensor(np.full((1, 1), 0.7), requires_grad=True)
+    assert gradcheck(lambda: x * x, [x]) < 1e-6
