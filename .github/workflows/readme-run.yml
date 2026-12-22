@@ -12,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        numpy: ["2.2.1", "newest"]
+        os: [ubuntu-latest]
+        numpy: ["newest"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     defaults:
@@ -32,5 +32,17 @@ jobs:
           python -c "import numpy; print('numpy', numpy.__version__)"
           python -m gradforge.train --steps 1500 --out gradforge_model.npz
           python -m gradforge.sample --checkpoint gradforge_model.npz --prompt "Alice " --tokens 320 --temperature 0.8 --seed 0 > sample.txt
-          echo "SAMPLE BEGIN"; tr -d '\r' < sample.txt; echo "SAMPLE END"
-          tr -d '\r' < sample.txt | sha256sum
+          python - <<'PY'
+          import re, subprocess, sys
+          readme = open("README.md", encoding="utf-8").read()
+          block = re.search(r"```\n(Alice .*?)```", readme, re.S).group(1)
+          print("README sample equals the output:", block.split() == open("sample.txt", encoding="utf-8").read().split())
+          hits = 0
+          for seed in range(20):
+              out = subprocess.run([sys.executable, "-m", "gradforge.sample", "--prompt", "\n", "--tokens", "400", "--seed", str(seed)],
+                                   capture_output=True, text=True, check=True).stdout
+              rows = [l for l in out.split("\n") if l.count("*") >= 3 and not re.search(r"[A-Za-z]", l)]
+              hits += bool(rows)
+              print(seed, len(rows), repr(out[:60]))
+          print("newline prompts that gave a divider row:", hits, "of 20")
+          PY

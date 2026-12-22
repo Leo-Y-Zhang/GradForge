@@ -63,21 +63,24 @@ python -m gradforge.train --steps 1500 --out gradforge_model.npz
 python -m gradforge.sample --checkpoint gradforge_model.npz --prompt "Alice " --tokens 320 --temperature 0.8 --seed 0
 ```
 
-The run behind the sample below went from loss 4.8625 at step 1 to
-**1.4036 at step 1500** (cross-entropy, nats/char; uniform over the 66-char
-vocabulary would be 4.19) in 172 seconds of CPU. The command above
-regenerates the sample below character for character (shown re-wrapped;
-the raw output is one long line after the first break). This is what ~113k
+The run behind the sample below went from loss 4.8732 at step 1 to
+**1.4440 at step 1500** (cross-entropy, nats/char; uniform over the 66-char
+vocabulary would be 4.19), in 137 to 240 seconds on GitHub's Linux and
+Windows runners. The two commands above gave the sample below character for
+character on both systems, with numpy 2.2.1 and with 2.5.5 (shown
+re-wrapped; the raw output ends in one long line). This is what ~113k
 honest parameters buy you at that loss -- word-shaped Carroll pastiche,
 not sense, and the README won't pretend otherwise:
 
 ```
-Alice of anything
-those had she world ahad time nother the birds and largilling in
-words the thist tor think the was and it the was veryes, and the
-sair! Hold hard yessotily, down ther. No monturnemed sation, and
-and had splily a snotice it she watered the hurry_ shill had
-natice, shut there that rememement thinky all the co
+Alice shad to it,
+the she Mouse wore inticed little fillies get hand in and it were was or
+soon to
+try with to its that
+think her hand herself, the was am teain so the lose to hooked to the
+them she bot to her off it. "We this _I wonder, jull tho the
+minisimtther sit, and a 'longet. Would you're _________________n_
+am_______
 ```
 
 (One more honest note: prompted with a bare newline instead, the model often
