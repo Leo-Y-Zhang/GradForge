@@ -47,7 +47,9 @@ The command checks eighteen primitive cases and the full GPT loss at sampled
 parameter elements, with a normalized error tolerance of `1e-6`.
 
 The suite also injects deliberately wrong derivatives and checks that both
-`gradcheck` and the CLI reject them.
+`gradcheck` and the CLI reject them. For each of the fourteen hand-written
+backward rules it also sends the right values to the wrong elements, and the
+CLI has to notice.
 
 ## The demo model
 
@@ -94,7 +96,7 @@ gradforge/__main__.py    the gradforge command: gradcheck, train, sample, bench
 gradforge/data.py        char codec + batching over the bundled excerpt
 gradforge/train.py       bounded demo training (python -m gradforge.train)
 gradforge/sample.py      text generation      (python -m gradforge.sample)
-tests/                   numerical and behavioral checks (86 tests)
+tests/                   numerical and behavioral checks (106 tests)
 docs/DESIGN.md           architecture and the measured numpy decision
 ```
 
@@ -115,8 +117,8 @@ cases. This has none of that: float64 on CPU, basic-plus-integer-array
 indexing only, scalar exponents only, and a Tensor API just big enough for
 the model it trains. The point is a numerically checked core that one person
 can read end to end: 332 lines for the engine, 69 for the composed math,
-161 for the layers, 65 for the optimizers, 86 for the gradient checker --
-713 lines of source for a working, gradient-checked transformer.
+161 for the layers, 65 for the optimizers, 88 for the gradient checker --
+715 lines of source for a working, gradient-checked transformer.
 
 ## License
 

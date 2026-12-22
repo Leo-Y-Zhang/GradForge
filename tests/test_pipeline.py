@@ -6,9 +6,11 @@ gradients, and a checkpoint that does not restore its weights makes the
 README's sample irreproducible while every other test stays green.
 """
 import numpy as np
+import pytest
 
 from gradforge.data import get_batch
 from gradforge.nn import GPT
+from gradforge.sample import generate
 from gradforge.train import load_checkpoint, save_checkpoint
 
 
@@ -53,3 +55,19 @@ def test_checkpoint_round_trip_restores_every_parameter(tmp_path):
         assert np.array_equal(a.data, b.data)
     idx = rng.integers(0, 7, (2, 8))
     assert np.array_equal(loaded.forward(idx).data, model.forward(idx).data)
+
+
+def test_a_checkpoint_is_written_to_the_exact_path_given(tmp_path):
+    # np.savez adds ".npz" to a name without it, and training then reports a
+    # checkpoint at a path where there is none.
+    path = tmp_path / "model"
+    save_checkpoint(str(path), GPT(2, 4, d_model=8, n_layer=1, n_head=2), ["a", "b"])
+    assert [p.name for p in tmp_path.iterdir()] == ["model"]
+    assert load_checkpoint(str(path))[1] == ["a", "b"]
+
+
+@pytest.mark.parametrize("prompt, message", [("a2b", "'2'"), ("", "at least one")])
+def test_generate_says_what_is_wrong_with_a_prompt_it_cannot_use(prompt, message):
+    model = GPT(2, 4, d_model=8, n_layer=1, n_head=2)
+    with pytest.raises(ValueError, match=message):
+        generate(model, ["a", "b"], prompt=prompt, tokens=1)
