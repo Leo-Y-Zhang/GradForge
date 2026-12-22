@@ -1,0 +1,36 @@
+name: README run (temporary)
+
+on:
+  push:
+    branches: [fix/gradcheck-blind-spots]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        numpy: ["2.2.1", "newest"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -q -e .
+      - if: matrix.numpy != 'newest'
+        run: pip install -q "numpy==${{ matrix.numpy }}"
+      - name: Train and sample exactly as the README says
+        run: |
+          python -c "import numpy; print('numpy', numpy.__version__)"
+          python -m gradforge.train --steps 1500 --out gradforge_model.npz
+          python -m gradforge.sample --checkpoint gradforge_model.npz --prompt "Alice " --tokens 320 --temperature 0.8 --seed 0 > sample.txt
+          echo "SAMPLE BEGIN"; tr -d '\r' < sample.txt; echo "SAMPLE END"
+          tr -d '\r' < sample.txt | sha256sum
