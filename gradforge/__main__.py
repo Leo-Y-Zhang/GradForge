@@ -66,9 +66,9 @@ def _primitive_cases(rng):
     """A list of (name, fn, wrt) triples for gradcheck.
 
     Each case below states an op's raw output; `_weighted` turns it into the
-    scalar `fn` that gradcheck needs. `fn` must rebuild the computation each call, because gradcheck perturbs the
-    inputs in place between evaluations. Closing over the tensors does that;
-    capturing the *result* would not.
+    scalar `fn` that gradcheck needs. `fn` must rebuild the computation each
+    call, because gradcheck perturbs the inputs in place between evaluations.
+    Closing over the tensors does that; capturing the *result* would not.
     """
     cases = []
 

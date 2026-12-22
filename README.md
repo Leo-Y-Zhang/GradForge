@@ -83,9 +83,10 @@ minisimtther sit, and a 'longet. Would you're _________________n_
 am_______
 ```
 
-(One more honest note: prompted with a bare newline instead, the model often
-emits the excerpt's `*  *  *  *` scene-divider rows rather than prose -- it
-memorized the typography of its corpus along with the words.)
+(One more honest note: prompted with a bare newline instead, the model gave
+the excerpt's `*  *  *  *` scene-divider rows rather than prose for 2 seeds
+out of 20 -- it memorized the typography of its corpus along with the
+words.)
 
 ## Layout
 
