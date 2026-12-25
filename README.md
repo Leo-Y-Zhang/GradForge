@@ -102,6 +102,7 @@ gradforge/train.py       bounded demo training (python -m gradforge.train)
 gradforge/sample.py      text generation      (python -m gradforge.sample)
 tests/                   numerical and behavioral checks (106 tests)
 docs/DESIGN.md           architecture and the measured numpy decision
+PRINCIPLES.md            promises, design rules, and what could be wrong unnoticed
 ```
 
 ## Install and run
