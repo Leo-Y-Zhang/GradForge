@@ -33,6 +33,11 @@ def load_checkpoint(path: str):
         meta = json.loads(bytes(z["meta"]).decode("utf-8"))
         model = GPT(**meta["config"])
         params = model.parameters()
+        found = {name: z[name].shape for name in z.files if name != "meta"}
+        wanted = {f"p{i}": p.data.shape for i, p in enumerate(params)}
+        if found != wanted or len(meta["chars"]) != model.config["vocab_size"]:
+            raise ValueError("the model file does not fit the model it describes: a weight or "
+                             "a letter is missing, left over or of another shape")
         for i, p in enumerate(params):
             p.data[...] = z[f"p{i}"]
     return model, list(meta["chars"])

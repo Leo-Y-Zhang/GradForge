@@ -23,6 +23,8 @@ def generate(model, chars: list[str], prompt: str = "\n", tokens: int = 400,
     unknown = "".join(sorted(set(prompt) - set(chars)))
     if unknown:
         raise ValueError(f"the model never saw these characters: {unknown!r}")
+    if not 0 < temperature < float("inf"):
+        raise ValueError(f"the temperature must be a number above 0, not {temperature}")
     rng = np.random.default_rng(seed)
     ctx = [stoi[c] for c in prompt]
     out = list(ctx)

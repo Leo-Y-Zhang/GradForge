@@ -5,6 +5,8 @@ shifted by one trains a model on the wrong task with perfectly correct
 gradients, and a checkpoint that does not restore its weights makes the
 README's sample irreproducible while every other test stays green.
 """
+import json
+
 import numpy as np
 import pytest
 
@@ -64,6 +66,26 @@ def test_a_checkpoint_is_written_to_the_exact_path_given(tmp_path):
     save_checkpoint(str(path), GPT(2, 4, d_model=8, n_layer=1, n_head=2), ["a", "b"])
     assert [p.name for p in tmp_path.iterdir()] == ["model"]
     assert load_checkpoint(str(path))[1] == ["a", "b"]
+
+
+def test_a_model_file_that_does_not_fit_is_refused(tmp_path):
+    # numpy stretches a row of 4 over a weight of 3 by 4 without a word
+    good = str(tmp_path / "good.npz")
+    save_checkpoint(good, GPT(3, 4, d_model=8, n_layer=1, n_head=2), ["a", "b", "c"])
+    with np.load(good) as z:
+        weights = dict(z)
+    last = max(int(k[1:]) for k in weights if k != "meta")
+    row = {**weights, "p0": weights["p0"][:1]}
+    more = {**weights, f"p{last + 1}": weights["p0"]}
+    fewer = {k: v for k, v in weights.items() if k != f"p{last}"}
+    letters = json.loads(bytes(weights["meta"]).decode("utf-8"))
+    letters["chars"] = ["a", "b"]
+    short = {**weights, "meta": np.frombuffer(json.dumps(letters).encode("utf-8"), np.uint8)}
+    for name, content in (("row", row), ("more", more), ("fewer", fewer), ("short", short)):
+        path = str(tmp_path / f"{name}.npz")
+        np.savez(path, **content)
+        with pytest.raises(ValueError, match="model file"):
+            load_checkpoint(path)
 
 
 @pytest.mark.parametrize("prompt, message", [("a2b", "'2'"), ("", "at least one")])

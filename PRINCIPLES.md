@@ -1,5 +1,5 @@
 # Principles
-Checked: 2026-12-25
+Checked: 2026-12-31
 
 One page for the next person who changes this code, and for anyone asked to explain it.
 
@@ -34,7 +34,7 @@ from a stranger can still ask for any amount of memory. Left out on purpose: spe
 | The model sees the letter it has to guess. The loss gets very good and every gradient check stays right | The last letter is changed, and the earlier outputs must not move by one bit. Seen red with the mask one place too wide | `tests/test_layers_gradcheck.py::test_attention_is_causal`, `tests/test_pipeline.py::test_targets_are_the_inputs_shifted_one_character_ahead` |
 | The checker itself lets a wrong gradient through: right values in wrong places, or NaN, which is never larger than a limit | Each of the 14 rules is given wrong places on purpose and the command has to notice; an error has to be below the limit, not just "not above" it. Seen red with that comparison turned round | `tests/test_cli.py::test_gradcheck_command_catches_a_gradient_sent_to_the_wrong_elements`, `tests/test_gradcheck.py::test_gradcheck_rejects_a_non_finite_gradient` |
 | A layer computes the wrong thing and the gradient of that wrong thing is right, so every gradient check passes | Attention and LayerNorm are compared with plain numpy. Seen red with another scale in attention | `tests/test_layers_forward.py::test_causal_attention_matches_numpy`, `tests/test_layers_forward.py::test_layernorm_matches_numpy` |
-| The same mistake in GELU, in the positions or in the shortcut past the MLP. With 0.144715 for 0.044715 in GELU, with the positions times zero, or without the shortcut, all 106 tests stay green | Nothing | OPEN: compare GELU, MLP, one block and the whole GPT with plain numpy, as for attention |
+| The same mistake in GELU, in the positions or in the shortcut past the MLP. All 106 earlier tests stayed green with each of them | The output of the whole GPT is compared with a second version in plain numpy, one position at a time | `tests/test_whole_model.py::test_the_gpt_computes_what_plain_numpy_computes` |
 | A gradient below one millionth has the wrong sign. The error is measured against at least 1, so the check passes it (tried with 0.0000001) | Nothing. In the GPT that the command checks, 16 of 3,792 gradients are that small | OPEN: scale the loss up, or measure the error against the largest gradient of the tensor |
 | Numbers are changed between the calculation and `backward()`: x times x at 3, x then set to 4, gives 8 for 6. A tensor also shares the array it was made from, so a training step changes the caller's array | Nothing. The training loop has the right order, `gradforge/train.py` | OPEN: count changes per tensor and refuse, and copy the array of a tensor that is trained |
-| A model file whose weight has the wrong shape is stretched to fit and loaded without a word: 3 by 4 filled from a row of 4 (tried) | Nothing. Only files written by this code are tested, `tests/test_pipeline.py` | OPEN: compare the shapes when a model file is read, and refuse one with too many or too few weights |
+| A model file whose weight has the wrong shape is stretched to fit and loaded without a word: 3 by 4 filled from a row of 4 | A file with a weight missing, left over or of another shape is refused | `tests/test_pipeline.py::test_a_model_file_that_does_not_fit_is_refused` |
