@@ -226,9 +226,10 @@ class Tensor:
 
     def exp(self):
         out = self._make(np.exp(self.data), (self,), None)
+        y = out.data
 
         def backward():
-            self._accum(out.grad * out.data)
+            self._accum(out.grad * y)
 
         out._backward = backward if out.requires_grad else None
         return out
@@ -245,18 +246,20 @@ class Tensor:
 
     def tanh(self):
         out = self._make(np.tanh(self.data), (self,), None)
+        y = out.data
 
         def backward():
-            self._accum(out.grad * (1.0 - out.data * out.data))
+            self._accum(out.grad * (1.0 - y * y))
 
         out._backward = backward if out.requires_grad else None
         return out
 
     def relu(self):
         out = self._make(np.maximum(self.data, 0.0), (self,), None)
+        y = out.data
 
         def backward():
-            self._accum(out.grad * (out.data > 0.0))
+            self._accum(out.grad * (y > 0.0))
 
         out._backward = backward if out.requires_grad else None
         return out

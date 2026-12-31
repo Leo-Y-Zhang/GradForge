@@ -44,6 +44,20 @@ def test_a_write_after_the_forward_pass_does_not_reach_the_gradient(name, write)
     np.testing.assert_array_equal(x.grad, still.grad)
 
 
+@pytest.mark.parametrize("name", OPS)
+def test_a_computed_value_given_another_array_does_not_reach_the_gradient(name):
+    old = np.array([[3.0, 1.5], [0.5, 2.5]])
+    still = Tensor(old, requires_grad=True)
+    OPS[name](still).sum().backward()
+
+    x = Tensor(old, requires_grad=True)
+    y = OPS[name](x)
+    loss = y.sum()
+    y.data = np.full_like(y.data, -9.0)
+    loss.backward()
+    np.testing.assert_array_equal(x.grad, still.grad)
+
+
 def test_a_constant_a_mask_and_an_index_may_be_reused_as_well():
     x = Tensor([[3.0, 1.0], [2.0, 5.0]], requires_grad=True)
     factor, mask, rows = np.array([[2.0, 4.0]]), np.array([[True, False]]), np.array([0, 0])
