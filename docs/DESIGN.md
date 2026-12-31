@@ -73,6 +73,10 @@ tests/           the proof obligations, see below
   `_backward` closure and its parent nodes. `backward()` does an iterative
   topological sort (no recursion limit surprises) and runs closures in
   reverse order. This is the micrograd architecture generalized to tensors.
+- A closure keeps the numbers of the forward pass. Those of a leaf (a
+  parameter, a constant) are copied, because training writes into them;
+  computed values are read-only instead. Nothing has to be counted, and a
+  training step between forward and backward cannot reach a gradient.
 - Broadcasting: every binary op's backward funnels through one
   `_unbroadcast(grad, shape)` helper that sums gradient over broadcast axes.
   One helper, one set of tests, instead of per-op ad-hoc logic.

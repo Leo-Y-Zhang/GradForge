@@ -48,12 +48,13 @@ def plain_gpt(model, ids):
     return np.array([norm(r, model.ln_f) @ model.head.weight.data for r in rows])
 
 
-def test_the_gpt_computes_what_plain_numpy_computes():
+@pytest.mark.parametrize("length", [1, 4, 9])  # 9 is the longest; a sample starts with short ones
+def test_the_gpt_computes_what_plain_numpy_computes(length):
     model = GPT(vocab_size=11, block_size=9, d_model=12, n_layer=2, n_head=3, seed=2)
     rng = np.random.default_rng(3)
     for p in model.parameters():  # weights of ordinary size, so that no term is too small to see
         p.data[...] = rng.normal(0.0, 0.5, p.data.shape)
-    ids = rng.integers(0, 11, (2, 9))
+    ids = rng.integers(0, 11, (2, length))
     want = np.array([plain_gpt(model, row) for row in ids])
     np.testing.assert_allclose(model.forward(ids).data, want, rtol=1e-9)
 

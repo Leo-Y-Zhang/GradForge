@@ -9,6 +9,8 @@ hand-written and verified by central-difference tests in tests/.
 """
 from __future__ import annotations
 
+from copy import deepcopy
+
 import numpy as np
 
 __all__ = ["Tensor"]
@@ -51,7 +53,8 @@ class Tensor:
     def __init__(self, data, requires_grad: bool = False):
         if isinstance(data, Tensor):
             data = data.data
-        self.data = np.asarray(data, dtype=np.float64)
+        # A tensor that is trained gets written to: not into the caller's array.
+        self.data = (np.array if requires_grad else np.asarray)(data, dtype=np.float64)
         self.grad: np.ndarray | None = None
         self.requires_grad = requires_grad
         self._backward = None
@@ -77,8 +80,17 @@ class Tensor:
     def _accum(self, g: np.ndarray) -> None:
         self.grad = np.array(g) if self.grad is None else self.grad + g
 
+    def _now(self) -> np.ndarray:
+        """The numbers of this moment, for a backward rule or a view to keep.
+
+        Training writes into its parameters, and a caller may reuse an array.
+        A gradient belongs to the numbers of the forward pass, so those of a
+        leaf are copied. Computed ones cannot be written to (see _make)."""
+        return self.data if self._backward is not None else np.array(self.data)
+
     def _make(self, data, prev, backward) -> "Tensor":
         out = Tensor(data)
+        out.data.flags.writeable = False
         if any(p.requires_grad for p in prev):
             out.requires_grad = True
             out._prev = tuple(prev)
@@ -137,13 +149,14 @@ class Tensor:
 
     def __mul__(self, other):
         other = self._wrap(other)
-        out = self._make(self.data * other.data, (self, other), None)
+        a, b = self._now(), other._now()
+        out = self._make(a * b, (self, other), None)
 
         def backward():
             if self.requires_grad:
-                self._accum(_unbroadcast(out.grad * other.data, self.data.shape))
+                self._accum(_unbroadcast(out.grad * b, a.shape))
             if other.requires_grad:
-                other._accum(_unbroadcast(out.grad * self.data, other.data.shape))
+                other._accum(_unbroadcast(out.grad * a, b.shape))
 
         out._backward = backward if out.requires_grad else None
         return out
@@ -174,15 +187,16 @@ class Tensor:
     def __pow__(self, p):
         if not isinstance(p, (int, float)):
             raise TypeError("Tensor ** exponent must be a Python scalar")
-        out = self._make(self.data ** p, (self,), None)
+        x = self._now()
+        out = self._make(x ** p, (self,), None)
 
         def backward():
             if p == 0:
                 # x ** 0 is constant. The general rule would evaluate
                 # 0 * x ** -1, which is 0 * inf = NaN wherever x is 0.
-                self._accum(np.zeros_like(self.data))
+                self._accum(np.zeros_like(x))
             else:
-                self._accum(out.grad * p * self.data ** (p - 1))
+                self._accum(out.grad * p * x ** (p - 1))
 
         out._backward = backward if out.requires_grad else None
         return out
@@ -194,15 +208,16 @@ class Tensor:
         other = self._wrap(other)
         if self.data.ndim < 2 or other.data.ndim < 2:
             raise ValueError("matmul needs tensors with ndim >= 2")
-        out = self._make(self.data @ other.data, (self, other), None)
+        a, b = self._now(), other._now()
+        out = self._make(a @ b, (self, other), None)
 
         def backward():
             if self.requires_grad:
-                ga = out.grad @ other.data.swapaxes(-1, -2)
-                self._accum(_unbroadcast(ga, self.data.shape))
+                ga = out.grad @ b.swapaxes(-1, -2)
+                self._accum(_unbroadcast(ga, a.shape))
             if other.requires_grad:
-                gb = self.data.swapaxes(-1, -2) @ out.grad
-                other._accum(_unbroadcast(gb, other.data.shape))
+                gb = a.swapaxes(-1, -2) @ out.grad
+                other._accum(_unbroadcast(gb, b.shape))
 
         out._backward = backward if out.requires_grad else None
         return out
@@ -219,10 +234,11 @@ class Tensor:
         return out
 
     def log(self):
-        out = self._make(np.log(self.data), (self,), None)
+        x = self._now()
+        out = self._make(np.log(x), (self,), None)
 
         def backward():
-            self._accum(out.grad / self.data)
+            self._accum(out.grad / x)
 
         out._backward = backward if out.requires_grad else None
         return out
@@ -240,7 +256,7 @@ class Tensor:
         out = self._make(np.maximum(self.data, 0.0), (self,), None)
 
         def backward():
-            self._accum(out.grad * (self.data > 0.0))
+            self._accum(out.grad * (out.data > 0.0))
 
         out._backward = backward if out.requires_grad else None
         return out
@@ -276,7 +292,7 @@ class Tensor:
     def reshape(self, *shape):
         if len(shape) == 1 and isinstance(shape[0], (tuple, list)):
             shape = tuple(shape[0])
-        out = self._make(self.data.reshape(shape), (self,), None)
+        out = self._make(self._now().reshape(shape), (self,), None)
 
         def backward():
             self._accum(out.grad.reshape(self.data.shape))
@@ -288,7 +304,7 @@ class Tensor:
         if len(axes) == 1 and isinstance(axes[0], (tuple, list)):
             axes = tuple(axes[0])
         perm = axes if axes else tuple(range(self.data.ndim))[::-1]
-        out = self._make(self.data.transpose(perm), (self,), None)
+        out = self._make(self._now().transpose(perm), (self,), None)
         # numpy has validated perm; normalise negative axes before inverting
         # it, or argsort puts -1 before 0 and backward permutes wrongly.
         inv = tuple(np.argsort([ax % self.data.ndim for ax in perm]))
@@ -302,7 +318,8 @@ class Tensor:
     # --------------------------------------------------------------- indexing
 
     def __getitem__(self, idx):
-        out = self._make(self.data[idx], (self,), None)
+        idx = deepcopy(idx)
+        out = self._make(self._now()[idx], (self,), None)
 
         def backward():
             g = np.zeros_like(self.data)
@@ -322,7 +339,7 @@ class Tensor:
         # of it as one truthy scalar and fill every element.
         if isinstance(mask, Tensor):
             mask = mask.data
-        mask = np.asarray(mask, dtype=bool)
+        mask = np.array(mask, dtype=bool)
         out = self._make(np.where(mask, value, self.data), (self,), None)
 
         def backward():
