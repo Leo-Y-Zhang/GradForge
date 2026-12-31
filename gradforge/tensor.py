@@ -71,8 +71,8 @@ class Tensor:
         """Another array of the same shape, copied. Not for a computed value: a gradient may rest on it."""
         if new is self._data:       # `x.data -= step` has written into the array already
             return
-        if self._backward is not None:
-            raise ValueError("a computed value takes no other array")
+        if not self._data.flags.writeable:      # see _make
+            raise ValueError("a computed or read-only value takes no other array")
         new = np.array(new, dtype=np.float64)
         if new.shape != self._data.shape:
             raise ValueError(f"an array of shape {new.shape} for a tensor of shape {self._data.shape}")
