@@ -15,7 +15,7 @@ TOL = 1e-6
 
 
 def test_gradcheck_perturbs_non_contiguous_tensors():
-    # A Tensor built from a transposed view shares its base's buffer, and no
+    # A Tensor made from a transposed array keeps that order in memory, and no
     # flattening reshape of it can be a view, so reshape(-1) returns a COPY.
     # Perturbing that copy never reaches the computation: the numeric
     # gradient comes out identically zero, which either raises a bogus
@@ -51,6 +51,35 @@ def test_gradcheck_rejects_a_wrong_derivative():
     assert gradcheck(lambda: (_scaled_exp(x, 1.0) * c).sum(), [x], tol=TOL) < TOL
     with pytest.raises(AssertionError, match="gradcheck failed"):
         gradcheck(lambda: (_scaled_exp(x, 1.0 + 1e-4) * c).sum(), [x], tol=TOL)
+
+
+@pytest.mark.parametrize("size", [1e-3, 1e-5, 1e-7, 1e-9])
+def test_gradcheck_rejects_a_tiny_gradient_with_the_wrong_sign(size):
+    # Next to a gradient of ordinary size. The error used to be measured against at least 1,
+    # so everything below half a millionth passed, whatever its sign.
+    weights = np.array([1.0, size])
+    x = Tensor(np.array([0.3, 0.7]), requires_grad=True)
+
+    def fn(sign):
+        out = x._make((weights * x.data).sum(), (x,), None)
+        out._backward = lambda: x._accum(out.grad * weights * [1.0, sign])
+        return out
+
+    assert gradcheck(lambda: fn(1.0), [x], tol=TOL) < TOL
+    with pytest.raises(AssertionError, match="gradcheck failed at element 1"):
+        gradcheck(lambda: fn(-1.0), [x], tol=TOL)
+
+
+def test_gradcheck_accepts_a_small_gradient_on_a_sharp_curve():
+    # Two points alone miss this slope of 0.001 by h * h * 10,000, a thousandth of it.
+    x = Tensor(np.array([0.0, 1e-6]), requires_grad=True)
+    assert gradcheck(lambda: (x ** 3.0 * 1e4 + x * 1e-3).sum(), [x], tol=TOL) < TOL
+
+
+def test_gradcheck_allows_for_the_rounding_of_a_large_loss():
+    # With a loss of 10,000 a difference is only good to about a ten-millionth.
+    x = Tensor(np.array([1e-3, 2e-3, 5e-3]), requires_grad=True)
+    assert gradcheck(lambda: (x * x).sum() + 1e4, [x], tol=TOL) < TOL
 
 
 @pytest.mark.parametrize("samples", [0, -1])
