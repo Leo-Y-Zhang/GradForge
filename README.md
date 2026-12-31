@@ -22,7 +22,7 @@ concrete behavior:
 | Layer gradients agree with numerical estimates at sampled points | Same check through Linear, LayerNorm, Embedding (with repeated tokens), causal self-attention, MLP, a full block, and the whole GPT end to end |
 | The whole model computes what it should | Its output equals a second version written in plain numpy, one position at a time (rtol=1e-9), for short and full-length texts, which sees a wrong formula whose gradient is right |
 | Attention is causal in the tested cases | Perturb the last position, assert exact equality of earlier outputs, including with scores of magnitude > 1e12; gradients remain finite |
-| A gradient belongs to the numbers of its forward pass | A write into a parameter, a constant, a mask or an index between forward and backward must not change the gradient; a computed value refuses the write, and giving it another array changes nothing |
+| A gradient belongs to the numbers of its forward pass | A write into a parameter, a constant, a mask or an index between forward and backward must not change the gradient; a computed value refuses the write, and giving it another array of the same shape changes nothing |
 | Softmax/cross-entropy are stable | Logits of +-1e4 must give finite outputs and finite gradients (log-softmax's matches its closed form); the test also shows the naive formula overflowing there; `-inf` logits get exactly zero gradient |
 | Training is deterministic | Same seed, two independent runs, exact float equality of every loss value |
 | The gradients can actually learn | A 1-layer GPT must memorize a fixed batch to loss < 0.1 |
