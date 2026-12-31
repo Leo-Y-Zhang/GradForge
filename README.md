@@ -101,7 +101,7 @@ gradforge/__main__.py    the gradforge command: gradcheck, train, sample, bench
 gradforge/data.py        char codec + batching over the bundled excerpt
 gradforge/train.py       bounded demo training (python -m gradforge.train)
 gradforge/sample.py      text generation      (python -m gradforge.sample)
-tests/                   numerical and behavioral checks ( tests)
+tests/                   numerical and behavioral checks (116 tests)
 docs/DESIGN.md           architecture and the measured numpy decision
 PRINCIPLES.md            promises, design rules, and what could be wrong unnoticed
 ```
