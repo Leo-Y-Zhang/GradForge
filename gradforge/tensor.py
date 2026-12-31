@@ -43,7 +43,7 @@ def _is_basic_index(idx) -> bool:
 
 
 class Tensor:
-    __slots__ = ("data", "grad", "requires_grad", "_backward", "_prev")
+    __slots__ = ("_data", "grad", "requires_grad", "_backward", "_prev")
 
     # Opt out of numpy's ufunc dispatch, so `ndarray * Tensor` returns
     # NotImplemented and Python falls through to Tensor.__rmul__, instead of
@@ -54,13 +54,29 @@ class Tensor:
         if isinstance(data, Tensor):
             data = data.data
         # A tensor that is trained gets written to: not into the caller's array.
-        self.data = (np.array if requires_grad else np.asarray)(data, dtype=np.float64)
+        self._data = (np.array if requires_grad else np.asarray)(data, dtype=np.float64)
         self.grad: np.ndarray | None = None
         self.requires_grad = requires_grad
         self._backward = None
         self._prev: tuple = ()
 
     # ------------------------------------------------------------------ infra
+
+    @property
+    def data(self) -> np.ndarray:
+        return self._data
+
+    @data.setter
+    def data(self, new):
+        """Another array of the same shape, copied. Not for a computed value: a gradient may rest on it."""
+        if new is self._data:       # `x.data -= step` has written into the array already
+            return
+        if not self._data.flags.writeable:      # see _make
+            raise ValueError("a computed or read-only value takes no other array")
+        new = np.array(new, dtype=np.float64)
+        if new.shape != self._data.shape:
+            raise ValueError(f"an array of shape {new.shape} for a tensor of shape {self._data.shape}")
+        self._data = new
 
     @property
     def shape(self):
@@ -226,10 +242,9 @@ class Tensor:
 
     def exp(self):
         out = self._make(np.exp(self.data), (self,), None)
-        y = out.data
 
         def backward():
-            self._accum(out.grad * y)
+            self._accum(out.grad * out.data)
 
         out._backward = backward if out.requires_grad else None
         return out
@@ -246,20 +261,18 @@ class Tensor:
 
     def tanh(self):
         out = self._make(np.tanh(self.data), (self,), None)
-        y = out.data
 
         def backward():
-            self._accum(out.grad * (1.0 - y * y))
+            self._accum(out.grad * (1.0 - out.data * out.data))
 
         out._backward = backward if out.requires_grad else None
         return out
 
     def relu(self):
         out = self._make(np.maximum(self.data, 0.0), (self,), None)
-        y = out.data
 
         def backward():
-            self._accum(out.grad * (y > 0.0))
+            self._accum(out.grad * (out.data > 0.0))
 
         out._backward = backward if out.requires_grad else None
         return out

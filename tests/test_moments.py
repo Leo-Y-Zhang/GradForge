@@ -45,17 +45,27 @@ def test_a_write_after_the_forward_pass_does_not_reach_the_gradient(name, write)
 
 
 @pytest.mark.parametrize("name", OPS)
-def test_a_computed_value_given_another_array_does_not_reach_the_gradient(name):
-    old = np.array([[3.0, 1.5], [0.5, 2.5]])
-    still = Tensor(old, requires_grad=True)
-    OPS[name](still).sum().backward()
+def test_a_computed_value_takes_no_other_array(name):
+    y = OPS[name](Tensor([[3.0, 1.5], [0.5, 2.5]], requires_grad=True))
+    of_constants = OPS[name](Tensor([[3.0, 1.5], [0.5, 2.5]]))
+    for value in (y, of_constants):
+        with pytest.raises(ValueError, match="computed"):
+            value.data = np.array(value.data)
 
-    x = Tensor(old, requires_grad=True)
-    y = OPS[name](x)
-    loss = y.sum()
-    y.data = np.full_like(y.data, -9.0)
+
+def test_another_array_for_a_leaf_is_copied_as_float64_and_has_the_same_shape():
+    x, new = Tensor([[3.0, 1.0], [2.0, 5.0]], requires_grad=True), np.array([[1, 2], [3, 4]])
+    loss = (x[np.array([0, 0, 1])] * 0.5).sum()
+    x.data = new
     loss.backward()
-    np.testing.assert_array_equal(x.grad, still.grad)
+    np.testing.assert_array_equal(x.grad, [[1.0, 1.0], [0.5, 0.5]])
+    assert x.data.dtype == np.float64
+    x.data = new = np.array([[1.0, 2.0], [3.0, 4.0]])       # of the right type already, and copied all the same
+    new[...] = 9
+    np.testing.assert_array_equal(x.data, [[1.0, 2.0], [3.0, 4.0]])
+    for wrong in ([1.0, 2.0], [[1.0]], 1.0, [[1.0, 2.0, 3.0, 4.0]]):
+        with pytest.raises(ValueError, match="shape"):
+            x.data = wrong
 
 
 def test_a_constant_a_mask_and_an_index_may_be_reused_as_well():

@@ -74,7 +74,7 @@ def test_gradients_of_tensors_built_on_non_contiguous_views(view):
     rng = np.random.default_rng(83)
     base = rng.normal(size=(6, 6))
     x = Tensor(base, requires_grad=True)
-    x.data = view(base)  # set afterwards: the constructor copies, and a copy is in order
+    x._data = view(base)  # behind its back: the constructor and `x.data = ...` copy, and a copy is in order
     assert not x.data.flags.c_contiguous
     m, n = x.shape
     w = randt(rng, (n, 2))

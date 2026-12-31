@@ -22,7 +22,7 @@ concrete behavior:
 | Layer gradients agree with numerical estimates at sampled points | Same check through Linear, LayerNorm, Embedding (with repeated tokens), causal self-attention, MLP, a full block, and the whole GPT end to end |
 | The whole model computes what it should | Its output equals a second version written in plain numpy, one position at a time (rtol=1e-9), for short and full-length texts, which sees a wrong formula whose gradient is right |
 | Attention is causal in the tested cases | Perturb the last position, assert exact equality of earlier outputs, including with scores of magnitude > 1e12; gradients remain finite |
-| A gradient belongs to the numbers of its forward pass | A write into a parameter, a constant, a mask or an index between forward and backward must not change the gradient; a computed value refuses the write, and giving it another array changes nothing |
+| A gradient belongs to the numbers of its forward pass | A write into a parameter, a constant, a mask or an index between forward and backward must not change the gradient; a computed value refuses the write, and takes no other array either |
 | Softmax/cross-entropy are stable | Logits of +-1e4 must give finite outputs and finite gradients (log-softmax's matches its closed form); the test also shows the naive formula overflowing there; `-inf` logits get exactly zero gradient |
 | Training is deterministic | Same seed, two independent runs, exact float equality of every loss value |
 | The gradients can actually learn | A 1-layer GPT must memorize a fixed batch to loss < 0.1 |
@@ -103,7 +103,7 @@ gradforge/__main__.py    the gradforge command: gradcheck, train, sample, bench
 gradforge/data.py        char codec + batching over the bundled excerpt
 gradforge/train.py       bounded demo training (python -m gradforge.train)
 gradforge/sample.py      text generation      (python -m gradforge.sample)
-tests/                   numerical and behavioral checks (170 tests)
+tests/                   numerical and behavioral checks (171 tests)
 docs/DESIGN.md           architecture and the measured numpy decision
 PRINCIPLES.md            promises, design rules, and what could be wrong unnoticed
 ```
@@ -124,9 +124,9 @@ memory management, operator fusion, a stable public API, and years of edge
 cases. This has none of that: float64 on CPU, basic-plus-integer-array
 indexing only, scalar exponents only, and a Tensor API just big enough for
 the model it trains. The point is a numerically checked core that one person
-can read end to end: 352 lines for the engine, 69 for the composed math,
+can read end to end: 365 lines for the engine, 69 for the composed math,
 161 for the layers, 65 for the optimizers, 95 for the gradient checker --
-742 lines of source for a working, gradient-checked transformer.
+755 lines of source for a working, gradient-checked transformer.
 
 ## License
 
